@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<!-- Admin sidebar for issuing certificates -->
+<html>
+<head>
+  <base target="_top">
+  <style>
+    body { font-family: Arial, sans-serif; padding: 16px; color: #172033; }
+    label { display: block; margin-top: 14px; font-size: 13px; font-weight: bold; }
+    input, button { box-sizing: border-box; width: 100%; padding: 10px;
+                    margin-top: 6px; border-radius: 6px; }
+    input { border: 1px solid #ccd2dc; }
+    button { margin-top: 20px; border: 0; background: #174ea6;
+             color: #fff; cursor: pointer; }
+    button:disabled { opacity: 0.6; }
+  </style>
+</head>
+<body>
+  <h2><?= orgName ?></h2>
+
+  <form id="form">
+    <label for="studentName">Student Name</label>
+    <input id="studentName" required>
+
+    <label for="studentEmail">Student Email</label>
+    <input id="studentEmail" type="email" required>
+
+    <label for="program">Program</label>
+    <input id="program" value="<?= defaultProgram ?>" required>
+
+    <label for="issueDate">Issue Date</label>
+    <input id="issueDate" type="date" required>
+
+    <p>Next ID (preview): <strong id="preview">Loading...</strong></p>
+    <button id="button" type="submit">Issue Certificate</button>
+  </form>
+
+  <p id="message" aria-live="polite"></p>
+
+  <script>
+    // Returns the matching page element.
+    const $ = id => document.getElementById(id);
+
+    function setToday() {
+      $("issueDate").value = new Date().toLocaleDateString("en-CA");
+    }
+
+    function loadPreview() {
+      google.script.run
+        .withSuccessHandler(id => $("preview").textContent = id)
+        .withFailureHandler(error => {
+          $("preview").textContent = "Unavailable";
+          $("message").textContent = error.message;
+        })
+        .generateCertificateId();
+    }
+
+    $("form").addEventListener("submit", event => {
+      event.preventDefault();
+      const data = {
+        studentName: $("studentName").value,
+        studentEmail: $("studentEmail").value,
+        program: $("program").value,
+        issueDate: $("issueDate").value
+      };
+      $("button").disabled = true;
+      $("message").textContent = "Creating certificate...";
+
+      google.script.run
+        .withSuccessHandler(result => {
+          $("button").disabled = false;
+          $("message").textContent = result.pdfGenerated
+            ? "Issued with PDF: " + result.certificateId
+            : "Saved as PENDING: " + result.certificateId + ". " + result.error;
+          $("form").reset();
+          setToday();
+          loadPreview();
+        })
+        .withFailureHandler(error => {
+          $("button").disabled = false;
+          $("message").textContent = error.message;
+        })
+        .issueCertificate(data);
+    });
+
+    setToday();
+    loadPreview();
+  </script>
+</body>
+</html>
