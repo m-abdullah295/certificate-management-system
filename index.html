@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!-- Public certificate verification page -->
+<html>
+<head>
+  <base target="_top">
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; margin: 0; padding: 40px 16px;
+           background: #f4f6f8; color: #172033; }
+    .container { max-width: 500px; margin: auto; background: #fff;
+                 padding: 32px; border-radius: 12px; }
+    input, button { width: 100%; padding: 14px; margin-top: 14px;
+                    border-radius: 8px; font-size: 15px; }
+    input { border: 1px solid #ccd2dc; }
+    button { border: 0; background: #174ea6; color: #fff; cursor: pointer; }
+    button:disabled { opacity: 0.6; }
+    #result { margin-top: 24px; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <strong><?= orgName ?></strong>
+    <h1>Certificate Verification</h1>
+
+    <!-- The ID is pre-filled when opened from a QR code -->
+    <form id="form">
+      <input id="certificateId" value="<?= initialId ?>"
+             placeholder="Enter certificate ID" required>
+      <button id="button" type="submit">Verify Certificate</button>
+    </form>
+
+    <div id="result" aria-live="polite"></div>
+  </div>
+
+  <script>
+    const input = document.getElementById("certificateId");
+    const button = document.getElementById("button");
+    const result = document.getElementById("result");
+
+    // textContent prevents sheet data from being run as HTML.
+    function addLine(tag, text) {
+      const element = document.createElement(tag);
+      element.textContent = text;
+      result.appendChild(element);
+    }
+
+    // Replaces the result area and re-enables the button.
+    function finish(title) {
+      result.replaceChildren();
+      addLine("h2", title);
+      button.disabled = false;
+    }
+
+    function showResult(data) {
+      if (!data.found) {
+        finish(data.message);
+        return;
+      }
+      finish(data.valid ? "✓ Valid Certificate" : "✕ Revoked Certificate");
+      addLine("p", "Certificate ID: " + data.certificateId);
+      addLine("p", "Student: " + data.studentName);
+      addLine("p", "Program: " + data.program);
+      addLine("p", "Issue Date: " + data.issueDate);
+      addLine("p", "Status: " + data.status);
+    }
+
+    function verify() {
+      button.disabled = true;
+      result.textContent = "Checking...";
+      google.script.run
+        .withSuccessHandler(showResult)
+        .withFailureHandler(() => finish("Unable to verify. Please try again."))
+        .verifyCertificate(input.value);
+    }
+
+    document.getElementById("form").addEventListener("submit", event => {
+      event.preventDefault();
+      verify();
+    });
+
+    if (input.value) verify();
+  </script>
+</body>
+</html>
